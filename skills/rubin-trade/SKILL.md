@@ -3,14 +3,16 @@ name: rubin-trade
 description: >
   Trade perpetual futures on Rubin (rubin.trade), the perps DEX on Rubin Chain — market
   data, portfolio, orders with TP/SL brackets, funding, fees, leaderboard, referrals, testnet
-  faucet. Connects the agent to the official Rubin MCP server instead of raw REST calls.
-  Use when the user mentions Rubin, rubin.trade or Rubin Chain, wants an AI agent to trade
-  or monitor perpetuals, check positions/PnL/balance, get testnet funds, or asks how to
-  connect the Rubin MCP connector.
+  faucet — plus buying USDC/USDT for rubles (SBP QR code), KYC status and the Rubin Card
+  (price, Apple Pay / Google Pay, balance). Connects the agent to the official Rubin MCP
+  server instead of raw REST calls. Use when the user mentions Rubin, rubin.trade or Rubin
+  Chain, wants an AI agent to trade or monitor perpetuals, check positions/PnL/balance, buy
+  crypto for rubles, check verification, asks about the Rubin card, get testnet funds, or
+  asks how to connect the Rubin MCP connector.
 license: MIT
 metadata:
   author: rubin-trade
-  version: "1.4.1"
+  version: "1.5.0"
 ---
 
 # Trading on Rubin (rubin.trade)
@@ -106,6 +108,34 @@ POST https://faucet.testnet.rubin.trade/faucet/tokens        {"address":"rit1…
 POST https://faucet.testnet.rubin.trade/faucet/native-token  {"address":"rit1… or 0x…"}   # gas token
 ```
 
+## Buying USDC/USDT for rubles (onramp)
+
+1. `get_onramp_status` — is the account verified with a provider (level ≥ 3), which
+   provider, limits. Not verified → give the user `nextStep.url` (web app `/onramp`): phone, contacts
+   and Gosuslugi/passport onboarding happen only in the web app, never in chat.
+2. `get_onramp_rate` — current RUB price per coin; converts `amountRub` → coins or
+   `amount` → rubles. Rates are indicative until the order is created (discounts apply then).
+3. `buy_crypto_rub` — exactly one of `amount` (coins) or `amountRub`. **Confirm the sum with
+   the user first.** Returns the order and an **SBP QR code image** plus the payment link —
+   show both; the user scans the QR in their bank app. An unpaid order already open is
+   returned instead of creating a second one.
+4. `get_onramp_order` — status of the order (or the last ones); coins are credited to the
+   wallet after payment.
+
+## KYC (identity verification)
+
+`get_kyc_status` reports `none / pending / approved / rejected` (+ reason). `start_kyc`
+returns the link to the verification form in the web app (`/kyc`) and what to prepare.
+**Never ask for passport data, document photos or selfies in the chat** — documents are
+encrypted in the browser and uploaded only through the form.
+
+## Rubin Card
+
+`get_card_offers` — card tariffs: price in USDC, fees, which coins pay for it, whether it
+works with **Apple Pay / Google Pay** and online payments, how to order (web app `/card`,
+KYC required). `get_my_cards` — the user's cards, status and balances (no card number or
+CVC — the session never sees them). Ordering, topping up and paying are done in the web app.
+
 ## Read-only REST fallback
 
 Public market data only, when MCP is unavailable. Base URLs:
@@ -115,6 +145,6 @@ the MCP connection. Full API reference: https://docs.rubin.trade
 
 ## Going deeper
 
-- [references/tools.md](references/tools.md) — all 33 MCP tools + 12 guided prompts.
+- [references/tools.md](references/tools.md) — all MCP tools + guided prompts.
 - [references/connect.md](references/connect.md) — connection matrix, credential format,
   OAuth flow, key scopes, EVM agent keys.

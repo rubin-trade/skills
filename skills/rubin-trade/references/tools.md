@@ -1,7 +1,8 @@
 # Rubin MCP — tool & prompt reference
 
 Server: `https://mcp.testnet.rubin.trade/mcp` (testnet) / `https://mcp.mainnet.rubin.trade/mcp`
-(mainnet). Streamable HTTP. 33 tools, 12 prompts (server v0.2.0+). If the host's tool list
+(mainnet). Streamable HTTP. 40+ tools, 15 prompts (server v0.3.0+; onramp, KYC and card tools are new in
+v0.3.0). If the host's tool list
 is missing recent tools, reconnect — hosts cache the tool catalog.
 
 ## Session & chain
@@ -78,6 +79,32 @@ flow is: faucet → wallet → `deposit_to_subaccount` → trade. If balance sti
 after the faucet, run `get_funding_status` — it tells you what to do next. On mainnet
 there is no faucet; deposits come through the bridge (see https://docs.rubin.trade).
 
+## Buy for rubles (onramp)
+
+| Tool | Kind | Purpose |
+|---|---|---|
+| `get_onramp_status` | read | Providers, the account's verification level per provider, `nextStep` + web link when not ready, limits when ready. Call first. |
+| `get_onramp_rate` | read | RUB per coin (USDC / USDT), optional `amountRub` → coins or `amount` → rubles, surcharge, `indicative`. |
+| `buy_crypto_rub` | write | Creates an order for `amount` coins **or** `amountRub` rubles; returns the order, payment link and an **SBP QR PNG image**. Not verified → `created:false` + link. Existing unpaid order → returns it. Confirm the sum with the user first. |
+| `get_onramp_order` | read | One order by `orderId` (optional `includeQr`), or the latest orders. |
+| `simulate_onramp_payment` | write | **Testnet only**: marks an order paid to test the flow. |
+
+Onboarding (phone, contacts, Gosuslugi/passport) is web-app only (`/onramp`).
+
+## KYC
+
+| Tool | Kind | Purpose |
+|---|---|---|
+| `get_kyc_status` | read | Identity verification: `none / pending / approved / rejected` + human-readable reason, `kycUrl`. |
+| `start_kyc` | read | Link to the KYC form (`/kyc` in the web app) and what to prepare. Never collect documents in chat. |
+
+## Rubin Card
+
+| Tool | Kind | Purpose |
+|---|---|---|
+| `get_card_offers` | read | Card tariffs: `priceUsdc`, fees, `walletPay` (Apple Pay / Google Pay), `onlinePayments`, `payWith` coins, `howToOrder`, `cardUrl`. |
+| `get_my_cards` | read | The account's cards: status, balance, `totalActiveBalanceUsd`; optional `refresh`. No PAN/CVC. |
+
 ## Profile & programs
 
 | Tool | Purpose |
@@ -91,7 +118,8 @@ there is no faucet; deposits come through the bridge (see https://docs.rubin.tra
 
 `check_portfolio` · `scan_markets(focus)` · `protect_positions` · `enter_trade(market,
 direction, sizeUsd)` · `flatten_all` · `assess_situation(focus)` · `my_rank` · `my_fees` ·
-`referral_program` · `fund_account` · `my_account` · `latest_news(query)`
+`referral_program` · `fund_account` · `my_account` · `latest_news(query)` ·
+`buy_for_rubles(amount)` · `pass_kyc` · `rubin_card`
 
 Notable behaviors baked into the prompts:
 
@@ -100,3 +128,6 @@ Notable behaviors baked into the prompts:
 - `flatten_all` — shows what will close, confirms, retries unfilled with larger slippage.
 - `fund_account` — `get_funding_status` → `deposit_to_subaccount`; never suggests re-auth.
 - `my_account` — reports both address forms and what the session cannot do.
+- `buy_for_rubles` — status → rate → confirm → order, shows the QR code and link.
+- `pass_kyc` — status, then the form link; never asks for documents in chat.
+- `rubin_card` — offers (price, Apple Pay / Google Pay) and the user's own cards.
